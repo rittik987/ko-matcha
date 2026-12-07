@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { useSession } from "@/lib/auth-client";
 import { useCart } from "./cart/CartProvider";
 import { DemoBanner } from "./DemoBanner";
 
@@ -15,6 +16,7 @@ const links = [
 
 export function Nav() {
   const { count, open } = useCart();
+  const { data: session, isPending } = useSession();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -56,12 +58,19 @@ export function Nav() {
           KŌ
         </Link>
 
-        <button
-          onClick={open}
-          className="justify-self-end text-[11px] uppercase tracking-[0.28em]"
-        >
-          Bag <span className="text-persimmon">({count})</span>
-        </button>
+        <div className="flex items-center gap-5 justify-self-end text-[11px] uppercase tracking-[0.28em] md:gap-8">
+          {!isPending && (
+            <Link
+              href={session ? (session.user.role === "admin" ? "/admin" : "/account") : "/login"}
+              className="link-underline"
+            >
+              {session ? (session.user.role === "admin" ? "Admin" : "Account") : "Login"}
+            </Link>
+          )}
+          <button onClick={open} className="uppercase">
+            Bag <span className="text-persimmon">({count})</span>
+          </button>
+        </div>
       </nav>
 
       <AnimatePresence>

@@ -3,12 +3,14 @@
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
+import { useSession } from "@/lib/auth-client";
 import { formatPrice, getProduct, gstIncluded, shippingFor } from "@/lib/products";
 import { commerce } from "@/lib/site";
 import { unitPrice, useCart } from "./CartProvider";
 
 export function CartDrawer() {
-  const { items, subtotal, isOpen, close, setQty } = useCart();
+  const { items, subtotal, isOpen, close, setQty, error, isSyncing } = useCart();
+  const { data: session } = useSession();
   const shipping = shippingFor(subtotal);
   const total = subtotal + shipping;
 
@@ -116,13 +118,21 @@ export function CartDrawer() {
                 </div>
                 <p className="text-right text-xs text-stone">Includes {formatPrice(gstIncluded(total))} GST (5%)</p>
               </dl>
+              {error && <p className="text-center text-xs text-persimmon">{error}</p>}
               <button
                 disabled
                 className="w-full bg-matcha py-4 text-xs uppercase tracking-[0.3em] text-rice disabled:opacity-60"
-                title="Stripe checkout arrives in the next build phase"
+                title="Razorpay checkout arrives in Phase 3"
               >
                 Checkout — coming soon
               </button>
+              <p className="text-center text-[11px] text-stone">
+                {isSyncing
+                  ? "Saving…"
+                  : session
+                    ? "Your bag is saved to your account, on every device."
+                    : "Saved on this browser — sign in and it moves to your account."}
+              </p>
               <p className="text-center text-xs text-stone">Demo store — no real payment is ever taken.</p>
             </div>
           </motion.aside>
