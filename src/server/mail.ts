@@ -5,10 +5,7 @@ import { emails } from "@/db/schema";
 
 export const INBOX_COOKIE = "ko_inbox";
 
-/**
- * Anonymous per-browser inbox id. Every email "sent" while this browser is acting is
- * tagged with it, so /demo/inbox only shows that visitor's own mail.
- */
+// per-browser inbox id, so /demo/inbox only shows your own mail
 export async function getInboxId({ create = false } = {}) {
   const jar = await cookies();
   const existing = jar.get(INBOX_COOKIE)?.value;
@@ -23,15 +20,12 @@ export async function getInboxId({ create = false } = {}) {
       maxAge: 60 * 60 * 24 * 30,
     });
   } catch {
-    // Not in a Server Action / Route Handler — cookie can't be set; mail is still tied to userId.
+    // can't set cookies outside actions/route handlers. fine, the mail still has userId
   }
   return id;
 }
 
-/**
- * Demo mailer: stores the message for the in-app inbox instead of delivering it.
- * (Swap the body for Resend's API to send real email.)
- */
+// fake mailer, saves to the db instead of sending. swap in Resend for real email
 export async function sendEmail(input: {
   to: string;
   subject: string;

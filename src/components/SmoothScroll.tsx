@@ -2,7 +2,7 @@
 
 import { ReactLenis } from "lenis/react";
 
-// Slow, weighted scrolling — a big part of the "luxury" feel.
+// heavier scrolling, does a lot for the premium feel
 export function SmoothScroll({ children }: { children: React.ReactNode }) {
   return (
     <ReactLenis root options={{ lerp: 0.09, smoothWheel: true }}>

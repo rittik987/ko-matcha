@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Parallax, Reveal, SlowZoom } from "@/components/motion";
-import { formatPrice, products } from "@/lib/products";
+import { Price } from "@/components/Price";
+import { products } from "@/lib/products";
 
 import hero from "@/assets/images/hero.webp";
 import uji from "@/assets/images/uji-fields.webp";
@@ -35,8 +36,8 @@ function Button({ href, children, variant = "solid" }: { href: string; children:
 export default function Home() {
   return (
     <>
-      {/* ───────── HERO ───────── */}
-      {/* Phones: photo on top, text below. Desktop: full-bleed photo with text over the empty left side. */}
+      {/* hero */}
+      {/* mobile: photo then text. desktop: text sits on the empty left side of the photo */}
       <section className="relative overflow-hidden md:h-svh md:min-h-[640px]">
         <div className="relative aspect-[4/5] overflow-hidden md:absolute md:inset-0 md:aspect-auto">
           <SlowZoom className="absolute inset-0">
@@ -82,7 +83,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── MARQUEE ───────── */}
+      {/* marquee */}
       <div className="overflow-hidden bg-matcha-deep py-5 text-rice">
         <div className="flex w-max animate-marquee">
           {[0, 1].map((n) => (
@@ -100,7 +101,7 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ───────── STATEMENT ───────── */}
+      {/* statement */}
       <section className="relative overflow-hidden py-32 md:py-48">
         <Parallax speed={0.35} rotate={20} className="pointer-events-none absolute -left-24 top-10 w-56 opacity-90 md:-left-10 md:w-80">
           <Image src={leaves} alt="" sizes="320px" />
@@ -122,7 +123,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── GRADES ───────── */}
+      {/* grades */}
       <section id="shop" className="scroll-mt-28 bg-rice-deep py-24 md:py-36">
         <div className="mx-auto max-w-7xl px-4 md:px-10">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -154,7 +155,9 @@ export default function Home() {
                       <p className="font-serif text-4xl">{p.grade}</p>
                       <p className="mt-2 text-sm text-stone">{p.tagline}</p>
                     </div>
-                    <p className="font-serif text-2xl">{formatPrice(p.price)}</p>
+                    <p className="font-serif text-2xl">
+                      <Price slug={p.slug} showSoldOut />
+                    </p>
                   </div>
 
                   <div className="relative mx-auto my-10 aspect-[3/4] w-3/5 max-w-[260px]">
@@ -201,7 +204,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── RITUAL ───────── */}
+      {/* ritual */}
       <section id="ritual" className="scroll-mt-28 py-24 md:py-36">
         <div className="mx-auto grid max-w-7xl items-center gap-16 px-4 md:grid-cols-2 md:px-10">
           <Reveal className="relative aspect-[4/5] overflow-hidden">
@@ -251,7 +254,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── ORIGIN ───────── */}
+      {/* origin */}
       <section id="origin" className="relative flex min-h-[90svh] scroll-mt-28 items-end overflow-hidden text-rice">
         <Parallax speed={0.15} className="absolute -inset-y-[15%] inset-x-0">
           <Image
@@ -290,7 +293,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── GIFTING ───────── */}
+      {/* gifting */}
       <section id="gifting" className="scroll-mt-28 py-24 md:py-36">
         <div className="mx-auto grid max-w-7xl items-center gap-16 px-4 md:grid-cols-[5fr_7fr] md:px-10">
           <div className="md:order-1">
@@ -327,7 +330,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── RECIPE ───────── */}
+      {/* recipe */}
       <section id="recipe" className="scroll-mt-28 bg-matcha text-rice">
         <div className="mx-auto grid max-w-7xl md:grid-cols-2">
           <div className="relative aspect-square md:aspect-auto">
@@ -368,7 +371,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ───────── SUBSCRIBE ───────── */}
+      {/* subscribe */}
       <section className="py-28 text-center md:py-40">
         <div className="mx-auto max-w-3xl px-4">
           <Reveal>

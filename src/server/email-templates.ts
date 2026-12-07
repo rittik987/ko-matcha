@@ -1,6 +1,6 @@
 import "server-only";
 
-// Minimal, email-client-safe templates (inline styles, tables). Rendered as HTML strings.
+// plain html strings with inline styles + tables, email clients are picky
 
 const colors = { rice: "#f4efe6", ink: "#1a1a17", matcha: "#2f3a1c", persimmon: "#d9622b", stone: "#7d776b" };
 
@@ -42,6 +42,77 @@ export function welcomeEmail(name: string) {
       heading: `Welcome, ${name}.`,
       body: `<p>Your account is ready. From here you can check out, follow orders on a live timeline and manage a subscription.</p>
 <p>Try coupon <strong style="color:${colors.persimmon}">WELCOME10</strong> for 10% off your first order.</p>`,
+    }),
+  };
+}
+
+const UPDATE_COPY = {
+  packed: { subject: "is packed", heading: "Packed with care.", text: "Your tins are sealed and boxed at our Bengaluru warehouse. We'll send tracking as soon as the courier collects them." },
+  shipped: { subject: "is on its way", heading: "On its way.", text: "Your order has left our warehouse." },
+  delivered: { subject: "was delivered", heading: "Delivered.", text: "Your matcha has arrived. Sift, whisk at 70 °C, and take your time." },
+  cancelled: { subject: "was cancelled", heading: "Order cancelled.", text: "Your order was cancelled and nothing will be charged." },
+  refunded: { subject: "was refunded", heading: "Refund issued.", text: "Your refund is on its way and usually reaches your account in 5–7 working days." },
+} as const;
+
+export function orderUpdateEmail(input: {
+  name: string;
+  number: string;
+  status: keyof typeof UPDATE_COPY;
+  detail?: string;
+}) {
+  const copy = UPDATE_COPY[input.status];
+  return {
+    subject: `Order ${input.number} ${copy.subject}`,
+    html: layout({
+      preview: `Order ${input.number} ${copy.subject}`,
+      heading: copy.heading,
+      body: `<p>Hi ${escape(input.name.split(" ")[0] || "there")},</p>
+<p>${copy.text}</p>
+${input.detail ? `<p style="background:#ece5d8;padding:14px 16px">${escape(input.detail)}</p>` : ""}
+<p style="color:${colors.stone}">Order ${escape(input.number)}</p>`,
+    }),
+  };
+}
+
+export function orderConfirmationEmail(input: {
+  name: string;
+  number: string;
+  items: { name: string; plan: "once" | "subscription"; qty: number; lineTotal: number }[];
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  codFee: number;
+  total: number;
+  gst: number;
+  paymentMethod: "razorpay" | "cod";
+  url: string;
+}) {
+  const money = (p: number) => `₹${(p / 100).toLocaleString("en-IN", { minimumFractionDigits: p % 100 ? 2 : 0 })}`;
+  const row = (label: string, value: string, strong = false) =>
+    `<tr><td style="padding:6px 0;color:${strong ? colors.ink : colors.stone}">${escape(label)}</td><td align="right" style="padding:6px 0;${strong ? "font-size:20px;font-family:Georgia,serif" : ""}">${escape(value)}</td></tr>`;
+  const items = input.items
+    .map((i) =>
+      row(`${i.name} × ${i.qty}${i.plan === "subscription" ? " · every 4 weeks" : ""}`, money(i.lineTotal)),
+    )
+    .join("");
+  return {
+    subject: `Order ${input.number} confirmed`,
+    html: layout({
+      preview: `We've got your order ${input.number}.`,
+      heading: "Thank you. It's on our list.",
+      body: `<p>Hi ${escape(input.name.split(" ")[0] || "there")}, we've received order <strong>${escape(input.number)}</strong>${
+        input.paymentMethod === "cod" ? " — please keep the amount ready for cash on delivery" : " and your payment"
+      }. We'll email you again when it ships.</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border-top:1px solid #e2dccf;border-bottom:1px solid #e2dccf">
+${items}
+${row("Subtotal", money(input.subtotal))}
+${input.discount ? row("Discount", `− ${money(input.discount)}`) : ""}
+${row("Shipping", input.shipping ? money(input.shipping) : "Free")}
+${input.codFee ? row("Cash-on-delivery fee", money(input.codFee)) : ""}
+${row("Total", money(input.total), true)}
+</table>
+<p style="color:${colors.stone};font-size:13px">Includes ${money(input.gst)} GST (5%).</p>
+<p><a href="${escape(input.url)}" style="color:${colors.persimmon}">Follow your order →</a></p>`,
     }),
   };
 }

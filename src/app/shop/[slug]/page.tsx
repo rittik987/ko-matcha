@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Reveal } from "@/components/motion";
-import { formatPrice, getProduct, products } from "@/lib/products";
+import { Price } from "@/components/Price";
+import { getProduct, products } from "@/lib/products";
+import { getCatalog } from "@/server/catalog";
 import { commerce, site } from "@/lib/site";
 import { Gallery } from "./Gallery";
 import { PurchasePanel } from "./PurchasePanel";
@@ -18,8 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/shop/[slug]">): P
   return product ? { title: product.name, description: product.description } : {};
 }
 
-// The URL param is read inside <Suspense> so every product link can share one
-// prefetched App Shell (Next.js 16 instant navigations).
+// reading params inside Suspense lets every product link share one prefetched shell
 export default function ProductPage({ params }: PageProps<"/shop/[slug]">) {
   return (
     <Suspense fallback={<ProductSkeleton />}>
@@ -45,8 +46,9 @@ async function ProductView({ params }: { params: PageProps<"/shop/[slug]">["para
   const product = getProduct((await params).slug);
   if (!product) notFound();
   const other = products.find((p) => p.slug !== product.slug)!;
+  const live = (await getCatalog())[product.slug];
 
-  // Structured data so search engines can show price and stock.
+  // JSON-LD so google can show price + stock
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -56,9 +58,9 @@ async function ProductView({ params }: { params: PageProps<"/shop/[slug]">["para
     brand: { "@type": "Brand", name: "KŌ" },
     offers: {
       "@type": "Offer",
-      price: (product.price / 100).toFixed(2),
+      price: ((live?.price ?? 0) / 100).toFixed(2),
       priceCurrency: commerce.currency,
-      availability: "https://schema.org/InStock",
+      availability: live?.active && live.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: `${site.url}/shop/${product.slug}`,
     },
   };
@@ -86,7 +88,7 @@ async function ProductView({ params }: { params: PageProps<"/shop/[slug]">["para
           </Reveal>
 
           <Reveal delay={0.1}>
-            <PurchasePanel slug={product.slug} price={product.price} weight={product.weight} />
+            <PurchasePanel slug={product.slug} weight={product.weight} />
           </Reveal>
 
           <Reveal delay={0.2}>
@@ -123,7 +125,7 @@ async function ProductView({ params }: { params: PageProps<"/shop/[slug]">["para
               {other.name} <span className="text-persimmon transition-transform">→</span>
             </p>
             <p className="mt-2 text-stone">
-              {other.tagline} {formatPrice(other.price)}
+              {other.tagline} <Price slug={other.slug} />
             </p>
           </div>
           <div className="relative h-40 w-28 shrink-0 md:h-56 md:w-40">

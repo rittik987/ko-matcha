@@ -1,16 +1,19 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { useSession } from "@/lib/auth-client";
 import { formatPrice, getProduct, gstIncluded, shippingFor } from "@/lib/products";
 import { commerce } from "@/lib/site";
-import { unitPrice, useCart } from "./CartProvider";
+import { usePricing } from "@/components/CatalogProvider";
+import { useCart } from "./CartProvider";
 
 export function CartDrawer() {
   const { items, subtotal, isOpen, close, setQty, error, isSyncing } = useCart();
   const { data: session } = useSession();
+  const priceOf = usePricing();
   const shipping = shippingFor(subtotal);
   const total = subtotal + shipping;
 
@@ -70,7 +73,7 @@ export function CartDrawer() {
                                 {item.plan === "subscription" ? "Every 4 weeks · −15%" : "One-time"} · {product.weight}
                               </p>
                             </div>
-                            <p className="text-sm">{formatPrice(unitPrice(item.slug, item.plan) * item.qty)}</p>
+                            <p className="text-sm">{formatPrice(priceOf(item.slug, item.plan) * item.qty)}</p>
                           </div>
                           <div className="flex items-center gap-4 text-sm">
                             <button
@@ -119,13 +122,19 @@ export function CartDrawer() {
                 <p className="text-right text-xs text-stone">Includes {formatPrice(gstIncluded(total))} GST (5%)</p>
               </dl>
               {error && <p className="text-center text-xs text-persimmon">{error}</p>}
-              <button
-                disabled
-                className="w-full bg-matcha py-4 text-xs uppercase tracking-[0.3em] text-rice disabled:opacity-60"
-                title="Razorpay checkout arrives in Phase 3"
-              >
-                Checkout — coming soon
-              </button>
+              {items.length > 0 ? (
+                <Link
+                  href="/checkout"
+                  onClick={close}
+                  className="block w-full bg-matcha py-4 text-center text-xs uppercase tracking-[0.3em] text-rice transition-colors hover:bg-ink"
+                >
+                  Checkout
+                </Link>
+              ) : (
+                <button disabled className="w-full bg-matcha py-4 text-xs uppercase tracking-[0.3em] text-rice opacity-60">
+                  Checkout
+                </button>
+              )}
               <p className="text-center text-[11px] text-stone">
                 {isSyncing
                   ? "Saving…"

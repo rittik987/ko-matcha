@@ -22,6 +22,7 @@ async function assertSellable(slug: string) {
     where: and(eq(products.slug, slug), eq(products.active, true)),
   });
   if (!product) throw new Error("This product is not available.");
+  if (product.stock <= 0) throw new Error("This product is sold out.");
 }
 
 export async function addToCart(input: CartLine): Promise<CartLine[]> {

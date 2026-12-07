@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSession } from "@/lib/auth-client";
-import { SUBSCRIPTION_DISCOUNT, getProduct } from "@/lib/products";
+import { usePricing } from "@/components/CatalogProvider";
 import { addToCart, getCart, setCartQty } from "@/server/cart-actions";
 
 export type Plan = "once" | "subscription";
@@ -19,25 +19,16 @@ type CartState = {
   close: () => void;
   add: (slug: string, plan: Plan, qty?: number) => void;
   setQty: (slug: string, plan: Plan, qty: number) => void;
+  reload: () => void;
 };
 
 const CartContext = createContext<CartState | null>(null);
 
-export function unitPrice(slug: string, plan: Plan) {
-  const product = getProduct(slug);
-  if (!product) return 0;
-  // Subscription price is rounded to the nearest whole rupee (₹1,614, not ₹1,614.15).
-  return plan === "subscription"
-    ? Math.round((product.price * (1 - SUBSCRIPTION_DISCOUNT)) / 100) * 100
-    : product.price;
-}
 
 const same = (a: CartItem, slug: string, plan: Plan) => a.slug === slug && a.plan === plan;
 
-/**
- * The cart lives in Postgres (guest cookie or user account). The UI updates optimistically,
- * then replaces its state with what the server returns.
- */
+// Cart lives in postgres (guest cookie or user). UI updates straight away,
+// then gets replaced with whatever the server returns.
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setOpen] = useState(false);
@@ -46,8 +37,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const { data: session, isPending } = useSession();
   const userId = session?.user.id ?? null;
   const version = useRef(0);
+  const priceOf = usePricing();
 
-  // Load (and after login, merge) the cart whenever the signed-in user changes.
+  // reload when the user changes (login also merges the guest cart)
   useEffect(() => {
     if (isPending) return;
     const v = ++version.current;
@@ -98,11 +90,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [sync],
   );
 
+  const reload = useCallback(() => {
+    const v = ++version.current;
+    getCart()
+      .then((lines) => v === version.current && setItems(lines))
+      .catch(() => {});
+  }, []);
+
   const value = useMemo<CartState>(
     () => ({
       items,
       count: items.reduce((n, i) => n + i.qty, 0),
-      subtotal: items.reduce((sum, i) => sum + unitPrice(i.slug, i.plan) * i.qty, 0),
+      subtotal: items.reduce((sum, i) => sum + priceOf(i.slug, i.plan) * i.qty, 0),
       isOpen,
       isSyncing,
       error,
@@ -110,8 +109,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       close: () => setOpen(false),
       add,
       setQty,
+      reload,
     }),
-    [items, isOpen, isSyncing, error, add, setQty],
+    [items, isOpen, isSyncing, error, add, setQty, reload, priceOf],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

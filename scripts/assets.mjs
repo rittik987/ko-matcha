@@ -1,12 +1,9 @@
-// Asset helper for AI-generated images.
+// Helpers for the product images.
 //
-//   node scripts/assets.mjs check <png...>
-//       Reports whether each cutout is REALLY transparent.
-//   node scripts/assets.mjs unchecker <in.png> <out.png>
-//       Removes a fake checkerboard / white background that ChatGPT painted
-//       into the pixels, and writes a PNG with a real alpha channel.
-//   node scripts/assets.mjs preview <in.png> <out.png>
-//       Composites a cutout on a dark-green background to inspect its edges.
+//   node scripts/assets.mjs check <png...>         is it actually transparent?
+//   node scripts/assets.mjs unchecker <in> <out>   remove a fake checkerboard bg
+//   node scripts/assets.mjs preview <in> <out>     put it on dark green to check the edges
+//   node scripts/assets.mjs optimize               raw pngs -> webp in src/assets/images
 
 import sharp from "sharp";
 import { basename } from "node:path";
@@ -27,7 +24,7 @@ async function check(path) {
   console.log(`${ok ? "OK  " : "FAIL"} ${basename(path)}  ${w}x${h}  transparent=${pct.toFixed(1)}%  cornerAlpha=[${corners}]`);
 }
 
-// Background = light, unsaturated pixels connected to the image border.
+// bg = light, greyish pixels connected to the border
 function isBg(data, p) {
   const r = data[p * 4], g = data[p * 4 + 1], b = data[p * 4 + 2];
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
@@ -50,12 +47,12 @@ async function unchecker(input, output) {
     if (y < h - 1) push(p + w);
   }
 
-  // Alpha mask, softened slightly so edges are anti-aliased instead of jagged.
+  // blur the mask a little so edges aren't jagged
   const mask = Buffer.alloc(n);
   for (let p = 0; p < n; p++) mask[p] = bg[p] ? 0 : 255;
   const { data: soft, info } = await sharp(mask, { raw: { width: w, height: h, channels: 1 } })
     .blur(0.8).raw().toBuffer({ resolveWithObject: true });
-  const ch = info.channels; // sharp may return more than one channel; read the first
+  const ch = info.channels; // sharp can return extra channels
 
   const out = Buffer.from(data);
   for (let p = 0; p < n; p++) out[p * 4 + 3] = bg[p] ? 0 : soft[p * ch];
@@ -70,8 +67,6 @@ async function preview(input, output) {
   console.log(`wrote ${output}`);
 }
 
-// raw PNGs (assets/raw) → web-ready WebP (src/assets/images), imported statically
-// by next/image so width/height and blur placeholders are automatic.
 async function optimize() {
   const { readdir, mkdir } = await import("node:fs/promises");
   const out = "src/assets/images";
@@ -80,7 +75,7 @@ async function optimize() {
     for (const file of (await readdir(`assets/raw/${dir}`)).filter((f) => f.endsWith(".png"))) {
       const name = file.replace(/^[CS]\d+-/, "").replace(/\.png$/, ".webp");
       let img = sharp(`assets/raw/${dir}/${file}`);
-      if (dir === "cutouts") img = img.trim({ threshold: 1 }); // crop empty transparent edges
+      if (dir === "cutouts") img = img.trim({ threshold: 1 }); // trim empty edges
       const info = await img.webp({ quality: 90, alphaQuality: 95, effort: 6 }).toFile(`${out}/${name}`);
       console.log(`${name.padEnd(28)} ${info.width}x${info.height}  ${(info.size / 1024).toFixed(0)} KB`);
     }

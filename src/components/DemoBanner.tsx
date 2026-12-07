@@ -6,7 +6,6 @@ import { DemoLoginButtons } from "./DemoLoginButtons";
 
 export const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
 
-/** Thin bar above the nav: says this is a demo and offers one-click logins. */
 export function DemoBanner() {
   const { data: session, isPending } = useSession();
   if (!isDemo) return null;

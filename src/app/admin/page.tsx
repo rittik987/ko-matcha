@@ -1,77 +1,133 @@
 import type { Metadata } from "next";
-import { count, eq } from "drizzle-orm";
+import Link from "next/link";
 import { Suspense } from "react";
-import { db } from "@/db";
-import { carts, products, user } from "@/db/schema";
+import { RevenueChart } from "@/components/admin/RevenueChart";
+import { Panel, StatusBadge, formatDateTime } from "@/components/admin/ui";
 import { formatPrice } from "@/lib/products";
+import { getOverview } from "@/server/admin";
 import { requireAdmin } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin", robots: { index: false } };
+export const metadata: Metadata = { title: { absolute: "Overview · Admin · KŌ" } };
 
-export default function AdminPage() {
+export default function OverviewPage() {
   return (
-    <section className="mx-auto max-w-7xl px-4 pb-28 pt-32 md:px-10 md:pt-40">
-      <Suspense fallback={<div className="h-96 animate-pulse bg-rice-deep" />}>
-        <Admin />
-      </Suspense>
-    </section>
+    <Suspense fallback={<div className="h-[40rem] animate-pulse bg-rice-deep" />}>
+      <Overview />
+    </Suspense>
   );
 }
 
-async function Admin() {
-  const session = await requireAdmin("/admin");
-  const [[customers], [demoCustomers], [activeCarts], catalogue] = await Promise.all([
-    db.select({ n: count() }).from(user).where(eq(user.role, "customer")),
-    db.select({ n: count() }).from(user).where(eq(user.isDemo, true)),
-    db.select({ n: count() }).from(carts),
-    db.select().from(products).orderBy(products.price),
-  ]);
+function Delta({ now, before }: { now: number; before: number }) {
+  if (!before) return null;
+  const pct = Math.round(((now - before) / before) * 100);
+  const up = pct >= 0;
+  return (
+    <span className={`text-xs ${up ? "text-matcha" : "text-persimmon"}`}>
+      {up ? "▲" : "▼"} {Math.abs(pct)}% <span className="text-stone">vs previous 30 days</span>
+    </span>
+  );
+}
+
+async function Overview() {
+  await requireAdmin("/admin");
+  const o = await getOverview();
+  const avg = (r: { revenue: number; orders: number }) => (r.orders ? Math.round(r.revenue / r.orders / 100) * 100 : 0);
+  const aov = avg(o.current);
+  const prevAov = avg(o.previous);
+
+  const tiles = [
+    { label: "Revenue · 30 days", value: formatPrice(o.current.revenue), delta: <Delta now={o.current.revenue} before={o.previous.revenue} /> },
+    { label: "Orders · 30 days", value: o.current.orders, delta: <Delta now={o.current.orders} before={o.previous.orders} /> },
+    { label: "Average order", value: formatPrice(aov), delta: <Delta now={aov} before={prevAov} /> },
+    {
+      label: "Waiting to ship",
+      value: o.toShip,
+      delta: (
+        <Link href="/admin/orders?status=to_ship" className="link-underline text-xs text-persimmon">
+          Open queue →
+        </Link>
+      ),
+    },
+    { label: "Active subscriptions", value: o.activeSubscriptions, delta: <span className="text-xs text-stone">Every 4 weeks, −15%</span> },
+  ];
 
   return (
-    <>
-      <p className="text-[11px] uppercase tracking-[0.32em] text-stone">Admin · signed in as {session.user.email}</p>
-      <h1 className="mt-6 font-serif text-5xl leading-none text-matcha-deep md:text-7xl">
-        Dashboard <em className="text-persimmon">preview.</em>
-      </h1>
-      <p className="mt-6 max-w-xl text-ink/70">
-        Live numbers from Postgres. Orders, revenue charts, stock editing and the simulate buttons arrive with checkout
-        and the full admin panel.
-      </p>
-
-      <dl className="mt-14 grid gap-6 md:grid-cols-3">
-        {[
-          ["Customers", customers.n],
-          ["Demo accounts created", demoCustomers.n],
-          ["Carts in database", activeCarts.n],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-rice-deep p-8">
-            <dt className="text-[11px] uppercase tracking-[0.3em] text-stone">{label}</dt>
-            <dd className="mt-3 font-serif text-6xl">{value}</dd>
+    <div className="space-y-8">
+      <dl className="grid gap-px border border-ink/10 bg-ink/10 sm:grid-cols-2 lg:grid-cols-5">
+        {tiles.map((t) => (
+          <div key={t.label} className="bg-rice p-6">
+            <dt className="text-[10px] uppercase tracking-[0.25em] text-stone">{t.label}</dt>
+            <dd className="mt-3 font-serif text-4xl tabular-nums">{t.value}</dd>
+            <dd className="mt-2 min-h-4">{t.delta}</dd>
           </div>
         ))}
       </dl>
 
-      <h2 className="mt-16 font-serif text-3xl">Catalogue</h2>
-      <table className="mt-6 w-full text-left text-sm">
-        <thead className="border-b border-ink/15 text-[11px] uppercase tracking-[0.2em] text-stone">
-          <tr>
-            <th className="py-3 font-normal">Product</th>
-            <th className="py-3 font-normal">Price</th>
-            <th className="py-3 font-normal">Stock</th>
-            <th className="py-3 font-normal">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-ink/10">
-          {catalogue.map((p) => (
-            <tr key={p.slug}>
-              <td className="py-4 font-serif text-xl">{p.name}</td>
-              <td className="py-4">{formatPrice(p.price)}</td>
-              <td className="py-4">{p.stock}</td>
-              <td className="py-4">{p.active ? "Active" : "Hidden"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="border border-ink/10 bg-rice p-6 md:p-8">
+          <RevenueChart data={o.monthly} />
+        </section>
+
+        <Panel
+          title="Recent orders"
+          action={
+            <Link href="/admin/orders" className="link-underline text-xs text-stone">
+              All orders →
+            </Link>
+          }
+        >
+          <ul className="divide-y divide-ink/10">
+            {o.recent.map((r) => (
+              <li key={r.id}>
+                <Link href={`/admin/orders/${r.id}`} className="flex items-center justify-between gap-4 py-3 hover:bg-rice-deep/60">
+                  <span>
+                    <span className="block text-sm">
+                      {r.number} · {r.name}
+                    </span>
+                    <span className="block text-xs text-stone">{formatDateTime(r.createdAt)}</span>
+                  </span>
+                  <span className="flex flex-col items-end gap-1">
+                    <span className="text-sm tabular-nums">{formatPrice(r.total)}</span>
+                    <StatusBadge status={r.status} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+
+      <Panel
+        title="Inventory"
+        action={
+          <Link href="/admin/products" className="link-underline text-xs text-stone">
+            Edit products →
+          </Link>
+        }
+      >
+        <div className="grid gap-6 md:grid-cols-2">
+          {o.stock.map((p) => {
+            const sold = o.unitsByProduct[p.slug] ?? 0;
+            const daysLeft = sold ? Math.floor(p.stock / (sold / 30)) : null;
+            const low = p.stock <= 10;
+            return (
+              <div key={p.slug} className="bg-rice-deep p-6">
+                <div className="flex items-baseline justify-between">
+                  <p className="font-serif text-2xl">{p.name}</p>
+                  <p className="text-xs text-stone">{p.active ? "Live" : "Hidden from store"}</p>
+                </div>
+                <p className="mt-4 font-serif text-5xl tabular-nums">
+                  {p.stock} <span className="text-base text-stone">tins</span>
+                </p>
+                <p className={`mt-2 text-xs ${low ? "text-persimmon" : "text-stone"}`}>
+                  {low ? "Low stock · " : ""}
+                  {sold} sold in 30 days{daysLeft !== null ? ` · about ${daysLeft} days of stock` : ""}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
+    </div>
   );
 }

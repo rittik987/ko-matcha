@@ -1,6 +1,5 @@
 import { Reveal } from "./motion";
 
-/** Shared layout for text pages (About, FAQ, policies). */
 export function ContentPage({
   eyebrow,
   title,

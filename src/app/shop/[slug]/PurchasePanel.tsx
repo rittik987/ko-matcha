@@ -1,12 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { type Plan, unitPrice, useCart } from "@/components/cart/CartProvider";
+import { type Plan, useCart } from "@/components/cart/CartProvider";
+import { useCatalogEntry, usePricing } from "@/components/CatalogProvider";
 import { formatPrice } from "@/lib/products";
 import { commerce, site } from "@/lib/site";
 
-export function PurchasePanel({ slug, price, weight }: { slug: string; price: number; weight: string }) {
+export function PurchasePanel({ slug, weight }: { slug: string; weight: string }) {
   const { add } = useCart();
+  const entry = useCatalogEntry(slug);
+  const priceOf = usePricing();
+  const price = entry?.price ?? 0;
+  const available = !!entry?.active && entry.stock > 0;
+  const lowStock = available && entry.stock <= 10;
   const [plan, setPlan] = useState<Plan>("subscription");
   const [qty, setQty] = useState(1);
 
@@ -48,7 +54,7 @@ export function PurchasePanel({ slug, price, weight }: { slug: string; price: nu
                 </span>
               </span>
               <span className="text-right">
-                <span className="block font-serif text-2xl">{formatPrice(unitPrice(slug, o.value))}</span>
+                <span className="block font-serif text-2xl">{formatPrice(priceOf(slug, o.value))}</span>
                 {o.value === "subscription" && (
                   <span className="block text-xs text-stone line-through">{formatPrice(price)}</span>
                 )}
@@ -72,11 +78,13 @@ export function PurchasePanel({ slug, price, weight }: { slug: string; price: nu
         </div>
         <button
           onClick={() => add(slug, plan, qty)}
-          className="flex-1 bg-persimmon py-4 text-[11px] uppercase tracking-[0.3em] text-rice transition-colors duration-500 hover:bg-ink"
+          disabled={!available}
+          className="flex-1 bg-persimmon py-4 text-[11px] uppercase tracking-[0.3em] text-rice transition-colors duration-500 hover:bg-ink disabled:cursor-not-allowed disabled:bg-stone"
         >
-          Add to bag · {formatPrice(unitPrice(slug, plan) * qty)}
+          {available ? `Add to bag · ${formatPrice(priceOf(slug, plan) * qty)}` : "Sold out"}
         </button>
       </div>
+      {lowStock && <p className="text-xs text-persimmon">Only {entry.stock} tins left in this harvest.</p>}
       <p className="text-xs text-stone">
         Inclusive of all taxes · Ships from {site.shipsFrom} in 2–4 days · Free shipping over{" "}
         {formatPrice(commerce.freeShippingThreshold)}

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter } from "next/font/google";
 import { CartProvider } from "@/components/cart/CartProvider";
+import { CatalogProvider } from "@/components/CatalogProvider";
+import { getCatalog } from "@/server/catalog";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { Footer } from "@/components/Footer";
 import { Nav } from "@/components/Nav";
@@ -31,10 +33,12 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const catalog = await getCatalog();
   return (
     <html lang="en-IN"className={`${serif.variable} ${sans.variable} antialiased`}>
       <body className="flex min-h-full flex-col">
+        <CatalogProvider catalog={catalog}>
         <CartProvider>
           <SmoothScroll>
             <Nav />
@@ -43,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </SmoothScroll>
           <CartDrawer />
         </CartProvider>
+        </CatalogProvider>
       </body>
     </html>
   );

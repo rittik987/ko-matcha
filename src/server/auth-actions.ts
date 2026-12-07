@@ -15,14 +15,11 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 const safeNext = (next: unknown, fallback: string) =>
   typeof next === "string" && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
 
-/**
- * "Login as demo customer": every visitor gets their own throwaway account,
- * so recruiters never see each other's carts or orders.
- */
+// every visitor gets their own throwaway account so nobody sees anyone else's orders
 export async function loginAsDemoCustomer(next?: string): Promise<{ ok: true; next: string } | { ok: false; error: string }> {
   const id = crypto.randomUUID();
   const email = `guest-${id.slice(0, 8)}@ko-matcha.example`;
-  const password = crypto.randomUUID(); // never stored or shown; used once to open the session
+  const password = crypto.randomUUID(); // random, only used to sign in once
   const name = "Demo Customer";
 
   await db.transaction(async (tx) => {
@@ -42,7 +39,6 @@ export async function loginAsDemoCustomer(next?: string): Promise<{ ok: true; ne
   return { ok: true, next: safeNext(next, "/account") };
 }
 
-/** "Login as demo admin": the shared, seeded admin account. */
 export async function loginAsDemoAdmin(next?: string): Promise<{ ok: true; next: string } | { ok: false; error: string }> {
   const email = process.env.DEMO_ADMIN_EMAIL;
   const password = process.env.DEMO_ADMIN_PASSWORD;

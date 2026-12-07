@@ -10,12 +10,8 @@ export const MAX_QTY = 20;
 
 export type CartLine = { slug: string; plan: "once" | "subscription"; qty: number };
 
-/**
- * Finds the cart for this request:
- *  - signed in → the user's cart (any guest cart in the cookie is merged into it, once)
- *  - guest     → the cart behind the `ko_cart` cookie
- * With `create`, a missing cart (and cookie) is created.
- */
+// Logged in: the user's cart (and the guest cart from the cookie gets merged in).
+// Guest: the cart from the ko_cart cookie. create: true makes one if needed.
 export async function resolveCart({ create }: { create: boolean }) {
   const session = await getSession();
   const jar = await cookies();
@@ -53,7 +49,6 @@ export async function resolveCart({ create }: { create: boolean }) {
   return cart;
 }
 
-/** Moves guest items into the user's cart (quantities add up, capped), then deletes the guest cart. */
 async function mergeGuestCart(guestToken: string, userCartId: string) {
   await db.transaction(async (tx) => {
     const guest = await tx.query.carts.findFirst({
@@ -98,4 +93,10 @@ export async function upsertLine(cartId: string, line: CartLine, mode: "add" | "
       target: [cartItems.cartId, cartItems.productSlug, cartItems.plan],
       set: { qty: mode === "add" ? sql`least(${cartItems.qty} + ${qty}, ${MAX_QTY})` : qty },
     });
+}
+
+// read only, so it's fine to call from server components
+export async function readUserLines(userId: string): Promise<CartLine[]> {
+  const cart = await db.query.carts.findFirst({ where: eq(carts.userId, userId), columns: { id: true } });
+  return cart ? readLines(cart.id) : [];
 }

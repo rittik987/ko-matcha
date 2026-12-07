@@ -8,7 +8,7 @@ import { account, session, user, verification } from "@/db/schema";
 import { otpEmail, welcomeEmail } from "@/server/email-templates";
 import { sendEmail } from "@/server/mail";
 
-/** "priya.sharma@x.com" → "Priya Sharma" */
+// "priya.sharma@x.com" -> "Priya Sharma"
 export function nameFromEmail(email: string) {
   const local = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\d+/g, "").trim();
   return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : "Friend";
@@ -33,8 +33,8 @@ export const auth = betterAuth({
     },
   },
 
-  // Passwords exist only for seeded/demo accounts (used by the one-click demo logins).
-  // Public password sign-up is off; real visitors use an email code or Google.
+  // only the demo accounts have passwords (for the one-click logins).
+  // everyone else signs in with an email code or google
   emailAndPassword: { enabled: true, disableSignUp: true },
 
   socialProviders: google ? { google } : {},
@@ -49,7 +49,7 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // Email-code sign-ups arrive without a name: derive one from the address.
+        // email code signups don't have a name, make one from the email
         before: async (u) => ({ data: { ...u, name: u.name?.trim() || nameFromEmail(u.email) } }),
         after: async (u) => {
           const { subject, html } = welcomeEmail(u.name);
@@ -69,7 +69,7 @@ export const auth = betterAuth({
         await sendEmail({ to: email, subject, html, kind: "otp" });
       },
     }),
-    nextCookies(), // must stay last: lets Server Actions set auth cookies
+    nextCookies(), // keep this last
   ],
 });
 

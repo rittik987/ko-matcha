@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-// All money columns are integers in paise (₹1 = 100 paise). Never floats.
+// money is always integer paise, no floats
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -22,8 +22,6 @@ const timestamps = {
     .defaultNow()
     .$onUpdate(() => new Date()),
 };
-
-/* ───────────────────────── Auth (Better Auth core tables) ───────────────────────── */
 
 export const roleEnum = pgEnum("role", ["customer", "admin"]);
 
@@ -34,7 +32,7 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   role: roleEnum("role").notNull().default("customer"),
-  /** Throwaway account created by "Login as demo customer"; removed by the nightly reset. */
+  // throwaway "demo customer" accounts
   isDemo: boolean("is_demo").notNull().default(false),
   ...timestamps,
 });
@@ -88,15 +86,13 @@ export const verification = pgTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
-/* ───────────────────────── Catalogue ───────────────────────── */
-
-/** Commerce data only. Copy and images live in src/lib/products.ts, keyed by slug. */
+// just price/stock here, the copy and images are in src/lib/products.ts
 export const products = pgTable(
   "products",
   {
     slug: text("slug").primaryKey(),
     name: text("name").notNull(),
-    price: integer("price").notNull(), // paise, GST-inclusive
+    price: integer("price").notNull(), // paise, incl. GST
     stock: integer("stock").notNull().default(0),
     active: boolean("active").notNull().default(true),
     ...timestamps,
@@ -106,9 +102,7 @@ export const products = pgTable(
 
 export const planEnum = pgEnum("plan", ["once", "subscription"]);
 
-/* ───────────────────────── Cart ───────────────────────── */
-
-/** A cart belongs to a signed-in user OR to an anonymous guest cookie. */
+// either userId or guestToken
 export const carts = pgTable("carts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id")
@@ -138,8 +132,6 @@ export const cartItems = pgTable(
   ],
 );
 
-/* ───────────────────────── Customers ───────────────────────── */
-
 export const addresses = pgTable(
   "addresses",
   {
@@ -159,8 +151,6 @@ export const addresses = pgTable(
   },
   (t) => [index("address_user_idx").on(t.userId)],
 );
-
-/* ───────────────────────── Orders & payments ───────────────────────── */
 
 export const orderStatusEnum = pgEnum("order_status", [
   "pending_payment",
@@ -189,7 +179,7 @@ export const orders = pgTable(
   "orders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    number: text("number").notNull().unique(), // human-friendly, e.g. KO-10042
+    number: text("number").notNull().unique(), // KO-10042
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -200,13 +190,13 @@ export const orders = pgTable(
     shipping: integer("shipping").notNull().default(0),
     codFee: integer("cod_fee").notNull().default(0),
     total: integer("total").notNull(),
-    gst: integer("gst").notNull(), // GST contained in total
+    gst: integer("gst").notNull(), // GST already in the total
     couponCode: text("coupon_code"),
     shippingAddress: jsonb("shipping_address").$type<ShippingAddress>().notNull(),
     razorpayOrderId: text("razorpay_order_id").unique(),
-    /** Stock is held until this time while the customer pays. */
+    // stock is held until then while they pay
     reservedUntil: timestamp("reserved_until", { withTimezone: true }),
-    /** Generated history for the admin dashboard (not placed by a visitor). */
+    // fake orders from the seed script
     isSeed: boolean("is_seed").notNull().default(false),
     ...timestamps,
   },
@@ -221,14 +211,14 @@ export const orderItems = pgTable("order_items", {
   productSlug: text("product_slug")
     .notNull()
     .references(() => products.slug),
-  name: text("name").notNull(), // snapshot at purchase time
+  name: text("name").notNull(), // copied at purchase time
   plan: planEnum("plan").notNull(),
   unitPrice: integer("unit_price").notNull(),
   qty: integer("qty").notNull(),
   lineTotal: integer("line_total").notNull(),
 });
 
-/** Append-only timeline shown on the order page ("webhook received → signature verified ✓ → paid"). */
+// order timeline, only ever appended to
 export const orderEvents = pgTable(
   "order_events",
   {
@@ -259,7 +249,7 @@ export const payments = pgTable("payments", {
   ...timestamps,
 });
 
-/** Every processed webhook, keyed by the provider's event id — makes webhook handling idempotent. */
+// keyed by event id so we never process a webhook twice
 export const webhookEvents = pgTable("webhook_events", {
   id: text("id").primaryKey(),
   provider: text("provider").notNull(),
@@ -268,14 +258,12 @@ export const webhookEvents = pgTable("webhook_events", {
   processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/* ───────────────────────── Promotions & subscriptions ───────────────────────── */
-
 export const couponTypeEnum = pgEnum("coupon_type", ["percent", "flat"]);
 
 export const coupons = pgTable("coupons", {
   code: text("code").primaryKey(),
   type: couponTypeEnum("type").notNull(),
-  value: integer("value").notNull(), // percent (e.g. 10) or paise
+  value: integer("value").notNull(), // percent or paise
   minSubtotal: integer("min_subtotal").notNull().default(0),
   maxRedemptions: integer("max_redemptions"),
   redemptions: integer("redemptions").notNull().default(0),
@@ -323,12 +311,8 @@ export const reviews = pgTable(
   (t) => [uniqueIndex("review_once_per_order").on(t.orderId, t.productSlug), check("rating_range", sql`${t.rating} between 1 and 5`)],
 );
 
-/* ───────────────────────── Demo inbox ───────────────────────── */
-
-/**
- * Every email the store "sends" is stored here and shown at /demo/inbox instead of being delivered.
- * `inboxId` is an anonymous per-browser cookie, so visitors only see their own mail.
- */
+// Nothing actually gets emailed, it's stored here and shown at /demo/inbox.
+// inboxId is a per-browser cookie so you only see your own mail.
 export const emails = pgTable(
   "emails",
   {
@@ -344,8 +328,6 @@ export const emails = pgTable(
   },
   (t) => [index("email_inbox_idx").on(t.inboxId, t.createdAt), index("email_user_idx").on(t.userId, t.createdAt)],
 );
-
-/* ───────────────────────── Relations (for db.query) ───────────────────────── */
 
 export const userRelations = relations(user, ({ many }) => ({
   orders: many(orders),

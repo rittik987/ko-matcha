@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { desc, eq, sql } from "drizzle-orm";
+import { StatusBadge, formatDate } from "@/components/admin/ui";
+import { db } from "@/db";
+import { orderItems, orders } from "@/db/schema";
 import { nameFromEmail } from "@/lib/auth";
+import { formatPrice } from "@/lib/products";
 import { requireUser } from "@/server/session";
 import { SignOutButton } from "./SignOutButton";
 
@@ -20,6 +25,20 @@ export default function AccountPage() {
 async function Account() {
   const { user } = await requireUser("/account");
   const firstName = (user.name || nameFromEmail(user.email)).split(" ")[0];
+  const myOrders = await db
+    .select({
+      id: orders.id,
+      number: orders.number,
+      status: orders.status,
+      paymentMethod: orders.paymentMethod,
+      total: orders.total,
+      createdAt: orders.createdAt,
+      items: sql<number>`(select coalesce(sum(qty), 0)::int from ${orderItems} where ${orderItems.orderId} = ${orders.id})`,
+    })
+    .from(orders)
+    .where(eq(orders.userId, user.id))
+    .orderBy(desc(orders.createdAt))
+    .limit(20);
 
   return (
     <>
@@ -37,9 +56,39 @@ async function Account() {
         <SignOutButton />
       </div>
 
-      <div className="mt-16 grid gap-6 md:grid-cols-3">
+      <section className="mt-16">
+        <h2 className="font-serif text-3xl">Orders</h2>
+        {myOrders.length === 0 ? (
+          <p className="mt-4 text-sm text-stone">
+            No orders yet.{" "}
+            <Link href="/#shop" className="link-underline text-ink">
+              Shop matcha →
+            </Link>
+          </p>
+        ) : (
+          <ul className="mt-6 divide-y divide-ink/10 border-y border-ink/10">
+            {myOrders.map((o) => (
+              <li key={o.id}>
+                <Link href={`/account/orders/${o.id}`} className="flex flex-wrap items-center justify-between gap-4 py-4 hover:bg-rice-deep/60">
+                  <span>
+                    <span className="block font-serif text-xl">{o.number}</span>
+                    <span className="block text-xs text-stone">
+                      {formatDate(o.createdAt)} · {o.items} item{o.items === 1 ? "" : "s"}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-4">
+                    <span className="tabular-nums">{formatPrice(o.total)}</span>
+                    <StatusBadge status={o.status} method={o.paymentMethod} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="mt-16 grid gap-6 md:grid-cols-2">
         {[
-          { title: "Orders", body: "Your orders and their live timelines will appear here after checkout.", href: "/#shop", cta: "Shop matcha" },
           { title: "Subscription", body: "Subscribe & save 15% — manage, pause or skip deliveries here.", href: "/shop/ceremonial", cta: "Start one" },
           { title: "Demo inbox", body: "Every email we send you — sign-in codes, receipts, shipping updates.", href: "/demo/inbox", cta: "Open inbox" },
         ].map((card) => (

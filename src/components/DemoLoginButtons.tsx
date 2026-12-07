@@ -3,7 +3,7 @@
 import { useTransition, useState } from "react";
 import { loginAsDemoAdmin, loginAsDemoCustomer } from "@/server/auth-actions";
 
-/** One-click demo logins. Full page load afterwards so every part of the UI picks up the new session. */
+// full page load after login so everything picks up the new session
 export function DemoLoginButtons({
   next,
   variant = "banner",

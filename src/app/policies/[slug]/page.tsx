@@ -91,7 +91,7 @@ export async function generateMetadata({ params }: PageProps<"/policies/[slug]">
   return policy ? { title: policy.title } : {};
 }
 
-// Param read happens inside <Suspense> so policy links share one prefetched shell.
+// params read inside Suspense, same reason as the product page
 export default function PolicyPage({ params }: PageProps<"/policies/[slug]">) {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>

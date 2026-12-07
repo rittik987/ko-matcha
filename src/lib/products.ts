@@ -14,16 +14,22 @@ export type Product = {
   grade: string;
   tagline: string;
   description: string;
-  price: number; // paise, GST-inclusive, one-time purchase
   weight: string;
   notes: string[];
   details: { label: string; value: string }[];
-  image: StaticImageData; // isolated tin (transparent)
+  image: StaticImageData; // transparent cutout
   gallery: { src: StaticImageData; alt: string; cutout?: boolean }[];
   accent: "persimmon" | "gold";
 };
 
-export const SUBSCRIPTION_DISCOUNT = commerce.subscriptionDiscount;
+// Content only. Price/stock live in the db (src/server/catalog.ts) so admin can edit them.
+
+// subscription price is rounded to the rupee
+export function unitPriceFor(price: number, plan: "once" | "subscription") {
+  return plan === "subscription"
+    ? Math.round((price * (1 - commerce.subscriptionDiscount)) / 100) * 100
+    : price;
+}
 
 export const products: Product[] = [
   {
@@ -33,7 +39,6 @@ export const products: Product[] = [
     tagline: "Bright, sweet, endlessly smooth.",
     description:
       "First-flush tencha from the shaded hillsides of Uji, stone-milled to a powder finer than talc. A vivid, everyday ceremonial matcha: creamy umami up front, a soft vegetal sweetness, and no bitterness at all.",
-    price: 189900,
     weight: "30g",
     notes: ["Fresh cream", "Sweet grass", "Toasted nori"],
     details: [
@@ -60,7 +65,6 @@ export const products: Product[] = [
     tagline: "Deep, rare, made for the bowl.",
     description:
       "Our rarest lot: single-estate Samidori, shaded for four full weeks and milled in small batches on granite. Dense and velvety, with a long, savoury finish — best whisked as koicha or a slow usucha, never with milk.",
-    price: 349900,
     weight: "30g",
     notes: ["Dark cacao", "Umami broth", "Sweet chestnut"],
     details: [
@@ -83,7 +87,7 @@ export function getProduct(slug: string) {
   return products.find((p) => p.slug === slug);
 }
 
-/** ₹1,899 / ₹1,23,456 — Indian digit grouping, paise shown only when non-zero. */
+// ₹1,23,456 style, hides paise when it's .00
 export function formatPrice(paise: number) {
   const whole = paise % 100 === 0;
   return new Intl.NumberFormat("en-IN", {
@@ -94,7 +98,7 @@ export function formatPrice(paise: number) {
   }).format(paise / 100);
 }
 
-/** GST already contained in a GST-inclusive amount (rounded to the paisa). */
+// GST that's inside an inclusive price
 export function gstIncluded(paise: number) {
   return Math.round(paise - paise / (1 + commerce.gstRate));
 }

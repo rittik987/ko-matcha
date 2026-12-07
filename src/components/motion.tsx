@@ -5,7 +5,6 @@ import { useRef } from "react";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
-/** Fades and lifts its children into view once, as they scroll in. */
 export function Reveal({
   children,
   delay = 0,
@@ -31,7 +30,6 @@ export function Reveal({
   );
 }
 
-/** Moves its children vertically at a different speed than the page. */
 export function Parallax({
   children,
   speed = 0.2,
@@ -39,8 +37,8 @@ export function Parallax({
   className,
 }: {
   children: React.ReactNode;
-  speed?: number; // fraction of viewport height travelled across the scroll range
-  rotate?: number; // degrees rotated across the scroll range
+  speed?: number; // fraction of the viewport height
+  rotate?: number; // degrees
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -55,7 +53,6 @@ export function Parallax({
   );
 }
 
-/** Slow zoom-out on load, for the hero image. */
 export function SlowZoom({ children, className }: { children: React.ReactNode; className?: string }) {
   const reduce = useReducedMotion();
   return (
