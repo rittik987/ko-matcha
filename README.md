@@ -6,7 +6,7 @@ I wanted a portfolio project that goes past "product grid + cart in localStorage
 
 **It's a demo.** The brand is made up, payments run in Razorpay test mode and nothing ever gets shipped. Feel free to click everything.
 
-**Live:** _link coming soon_
+**Live:** https://ko-matcha.vercel.app
 
 ## Try it
 

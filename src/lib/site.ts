@@ -5,7 +5,7 @@ export const site = {
     "A full-stack e-commerce portfolio demo: a fictional ceremonial matcha brand, built with Next.js, Postgres and Razorpay (test mode).",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   author: "Your Name", // TODO
-  repoUrl: "https://github.com/your-username/ko-matcha", // TODO: your public repo
+  repoUrl: "https://github.com/rittik987/ko-matcha",
   portfolioUrl: "", // optional
   shipsFrom: "Bengaluru",
 };
