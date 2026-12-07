@@ -4,6 +4,7 @@
 //   node scripts/assets.mjs unchecker <in> <out>   remove a fake checkerboard bg
 //   node scripts/assets.mjs preview <in> <out>     put it on dark green to check the edges
 //   node scripts/assets.mjs optimize               raw pngs -> webp in src/assets/images
+//   node scripts/assets.mjs icons                  favicon.ico, icon.png and apple-icon.png
 
 import sharp from "sharp";
 import { basename } from "node:path";
@@ -82,9 +83,49 @@ async function optimize() {
   }
 }
 
+// matcha square with KŌ on it. Georgia because it's on every mac, the rest
+// of the site uses Instrument Serif but that's only loaded through next/font
+function iconSvg(size, radius) {
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="${radius}" fill="#2f3a1c"/>
+  <text x="46" y="68" text-anchor="middle" font-family="Georgia" font-size="50" fill="#f4efe6">KŌ</text>
+  <circle cx="82" cy="65" r="4.5" fill="#d9622b"/>
+</svg>`);
+}
+
+async function icons() {
+  const png = (size, radius) => sharp(iconSvg(size, radius), { density: 72 * (size / 100) * 4 }).resize(size, size).png().toBuffer();
+  await sharp(await png(512, 22)).toFile("src/app/icon.png");
+  // apple adds its own rounded corners, so no radius here
+  await sharp(await png(180, 0)).toFile("src/app/apple-icon.png");
+
+  // .ico is just a small header + PNGs glued together
+  const sizes = [16, 32, 48];
+  const images = await Promise.all(sizes.map((s) => png(s, 18)));
+  const header = Buffer.alloc(6 + 16 * sizes.length);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(sizes.length, 4);
+  let offset = header.length;
+  sizes.forEach((s, i) => {
+    const e = 6 + 16 * i;
+    header.writeUInt8(s, e);
+    header.writeUInt8(s, e + 1);
+    header.writeUInt16LE(1, e + 4);
+    header.writeUInt16LE(32, e + 6);
+    header.writeUInt32LE(images[i].length, e + 8);
+    header.writeUInt32LE(offset, e + 12);
+    offset += images[i].length;
+  });
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile("src/app/favicon.ico", Buffer.concat([header, ...images]));
+  console.log("wrote src/app/favicon.ico, icon.png, apple-icon.png");
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "optimize") await optimize();
+else if (cmd === "icons") await icons();
 else if (cmd === "check") for (const f of args) await check(f);
 else if (cmd === "unchecker" && args.length === 2) await unchecker(...args);
 else if (cmd === "preview" && args.length === 2) await preview(...args);
-else console.log("usage: node scripts/assets.mjs check <png...> | unchecker <in> <out> | preview <in> <out>");
+else console.log("usage: node scripts/assets.mjs check <png...> | unchecker <in> <out> | preview <in> <out> | optimize | icons");
