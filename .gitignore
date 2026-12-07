@@ -43,3 +43,6 @@ next-env.d.ts
 
 # raw AI renders (large originals; optimized copies live in src/assets/images)
 /assets/raw/
+
+# local editor / tooling config
+.claude/
