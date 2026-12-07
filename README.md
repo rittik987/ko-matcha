@@ -6,7 +6,9 @@ I wanted a portfolio project that goes past "product grid + cart in localStorage
 
 **It's a demo.** The brand is made up, payments run in Razorpay test mode and nothing ever gets shipped. Feel free to click everything.
 
-**Live:** https://ko-matcha.vercel.app
+**Live:** https://ko-matcha.vercel.app · **Code:** https://github.com/rittik987/ko-matcha
+
+Built by Rittik Hossen.
 
 ## Try it
 
@@ -76,7 +78,7 @@ Some things worth trying:
 You'll need Node 22.18 or newer (the seed script is TypeScript run directly by Node) and a Postgres database (I used a free [Neon](https://neon.tech) project).
 
 ```bash
-git clone <this repo>
+git clone https://github.com/rittik987/ko-matcha.git
 cd ko-matcha
 npm install
 cp .env.example .env.local

@@ -29,6 +29,8 @@ export const metadata: Metadata = {
     template: "%s · KŌ Matcha",
   },
   description: site.description,
+  authors: [{ name: site.author, url: site.repoUrl }],
+  creator: site.author,
   openGraph: { siteName: "KŌ Matcha", type: "website", locale: "en_IN" },
   twitter: { card: "summary_large_image" },
 };
